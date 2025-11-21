@@ -1,0 +1,6 @@
+# Conteúdo do arquivo .gitignore
+node_modules/
+.env
+data/
+.vscode/
+npm-debug.log

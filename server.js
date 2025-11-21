@@ -1,153 +1,134 @@
+// server.js COMPLETO para MongoDB
 const express = require('express');
 const path = require('path');
-const fs = require('fs');
-const sqlite3 = require('sqlite3').verbose(); // Importa o sqlite3
+const { MongoClient, ObjectId } = require('mongodb'); // Importa ObjectId
+require('dotenv').config(); // Carrega variáveis do arquivo .env
 
 const app = express();
 const port = 3000;
 
+// Middleware para JSON e arquivos estáticos
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// --- CONFIGURAÇÃO DO BANCO DE DADOS (SQLite) ---
-const DB_PATH = path.join(__dirname, 'data', 'clientes.db');
-const db = new sqlite3.Database(DB_PATH, (err) => {
-    if (err) {
-        console.error('Erro ao abrir o banco de dados:', err.message);
-    } else {
-        console.log('Conectado ao banco de dados SQLite.');
-        db.run(`
-            CREATE TABLE IF NOT EXISTS clientes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nome TEXT NOT NULL,
-                email TEXT,
-                tamanho TEXT NOT NULL,
-                telefone TEXT
-            )
-        `, (err) => {
-            if (err) {
-                console.error('Erro ao criar tabela:', err.message);
-            } else {
-                console.log('Tabela "clientes" verificada/criada com sucesso.');
-                
-                // Opcional: Função para migrar dados do JSON APENAS na primeira execução
-                migrarDadosIniciais();
-            }
-        });
+// Variáveis de conexão
+const uri = process.env.MONGO_URI;
+const client = new MongoClient(uri);
+let db; // Variável global para o banco de dados
+
+// Função de Conexão
+async function connectToMongo() {
+    try {
+        await client.connect();
+        db = client.db('ClienteDB'); // Nome do seu Banco de Dados no Atlas (pode ser o que você quiser)
+        console.log('Conexão ao MongoDB Atlas estabelecida com sucesso!');
+    } catch (err) {
+        console.error('Erro ao conectar ao MongoDB Atlas:', err);
+        process.exit(1); // Sai do processo se a conexão falhar
     }
-});
-
-// Função para migrar dados do JSON para o DB se a tabela estiver vazia
-function migrarDadosIniciais() {
-    db.get("SELECT COUNT(*) AS count FROM clientes", (err, row) => {
-        if (err || row.count > 0) return; // Não migra se já houver dados
-
-        const jsonPath = path.join(__dirname, 'data', 'clientes.json');
-        if (fs.existsSync(jsonPath)) {
-            const data = fs.readFileSync(jsonPath, 'utf8');
-            const clientes = JSON.parse(data);
-            
-            db.serialize(() => {
-                const stmt = db.prepare("INSERT INTO clientes (nome, email, tamanho, telefone) VALUES (?, ?, ?, ?)");
-                clientes.forEach(cliente => {
-                    stmt.run(cliente.nome, cliente.email, cliente.tamanho, cliente.telefone);
-                });
-                stmt.finalize(() => {
-                    console.log(`Migração inicial de ${clientes.length} clientes concluída.`);
-                });
-            });
-        }
-    });
 }
-// ----------------------------------------------------
 
-
-// --- ROTA DE LEITURA (Read - Filtragem por Tamanho) ---
-// Rota original modificada para ler do DB
-app.post('/filtrar-clientes', (req, res) => {
-    const { tamanho } = req.body;
-
-    if (!tamanho) {
-        return res.status(400).json({ error: 'Tamanho é obrigatório.' });
-    }
-
-    const sql = "SELECT * FROM clientes WHERE tamanho = ?";
-    db.all(sql, [tamanho], (err, rows) => {
-        if (err) {
-            console.error(err);
-            return res.status(500).json({ error: 'Erro ao buscar clientes no banco de dados.' });
-        }
-        res.json({ clientes: rows });
+// Inicia a conexão e o servidor
+connectToMongo().then(() => {
+    app.listen(port, () => {
+        console.log(`Servidor rodando em http://localhost:${port}`);
     });
 });
 
-
-app.listen(port, () => {
-    console.log(`Servidor rodando em http://localhost:${port}`);
-});
-
-// --- ROTA DE INSERÇÃO (Create) ---
-app.post('/adicionar-cliente', (req, res) => {
+// --- ROTA DE ADIÇÃO (CREATE) ---
+app.post('/adicionar-cliente', async (req, res) => {
     const { nome, email, tamanho, telefone } = req.body;
-
     if (!nome || !tamanho) {
         return res.status(400).json({ error: 'Nome e Tamanho são obrigatórios.' });
     }
 
-    const sql = "INSERT INTO clientes (nome, email, tamanho, telefone) VALUES (?, ?, ?, ?)";
-    db.run(sql, [nome, email, tamanho, telefone], function(err) {
-        if (err) {
-            console.error(err);
-            return res.status(500).json({ error: 'Erro ao adicionar cliente.' });
-        }
-        // Retorna a ID do novo cliente
+    try {
+        const result = await db.collection('clientes').insertOne({ nome, email, tamanho, telefone });
         res.status(201).json({ 
             message: 'Cliente adicionado com sucesso!', 
-            id: this.lastID 
+            id: result.insertedId 
         });
-    });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro ao adicionar cliente.' });
+    }
 });
 
-// --- ROTA DE DELEÇÃO (Delete) ---
-app.delete('/deletar-cliente/:id', (req, res) => {
-    const id = req.params.id; // Captura o ID da URL
-
-    const sql = "DELETE FROM clientes WHERE id = ?";
-    db.run(sql, id, function(err) {
-        if (err) {
-            console.error(err);
-            return res.status(500).json({ error: 'Erro ao deletar cliente.' });
-        }
-        if (this.changes === 0) {
-            return res.status(404).json({ error: 'Cliente não encontrado.' });
-        }
-        res.json({ message: 'Cliente deletado com sucesso!' });
-    });
-});
-
-// --- ROTA DE ATUALIZAÇÃO (Update) ---
-app.put('/editar-cliente/:id', (req, res) => {
-    const id = req.params.id;
-    const { nome, email, tamanho, telefone } = req.body;
-
-    // Garante que os campos obrigatórios sejam fornecidos
-    if (!nome || !tamanho) {
-        return res.status(400).json({ error: 'Nome e Tamanho são obrigatórios.' });
+// --- ROTA DE FILTRAGEM (READ) ---
+app.post('/filtrar-clientes', async (req, res) => {
+    const { tamanho } = req.body;
+    let query = {};
+    if (tamanho && tamanho !== 'Todos') {
+        query = { tamanho };
     }
 
-    const sql = `UPDATE clientes 
-                 SET nome = ?, email = ?, tamanho = ?, telefone = ? 
-                 WHERE id = ?`;
+    try {
+        const clientes = await db.collection('clientes').find(query).toArray();
+        // Mapeia _id para id para compatibilidade com o front-end
+        const clientesFormatados = clientes.map(c => ({
+            id: c._id, // MongoDB usa _id
+            nome: c.nome,
+            email: c.email,
+            tamanho: c.tamanho,
+            telefone: c.telefone
+        }));
+        res.json({ clientes: clientesFormatados });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro ao buscar clientes.' });
+    }
+});
 
-    db.run(sql, [nome, email, tamanho, telefone, id], function(err) {
-        if (err) {
-            console.error(err);
-            return res.status(500).json({ error: 'Erro ao atualizar cliente.' });
-        }
-        if (this.changes === 0) {
-            // Se this.changes for 0, significa que o ID não foi encontrado
+// --- ROTA DE ATUALIZAÇÃO (UPDATE) ---
+app.put('/editar-cliente/:id', async (req, res) => {
+    const id = req.params.id;
+    const { nome, email, tamanho, telefone } = req.body;
+    
+    // Converte a string ID para o formato ObjectId do MongoDB
+    let objectId;
+    try {
+        objectId = new ObjectId(id);
+    } catch (e) {
+        return res.status(400).json({ error: 'ID de cliente inválido.' });
+    }
+
+    try {
+        const result = await db.collection('clientes').updateOne(
+            { _id: objectId },
+            { $set: { nome, email, tamanho, telefone } }
+        );
+
+        if (result.matchedCount === 0) {
             return res.status(404).json({ error: 'Cliente não encontrado.' });
         }
         res.json({ message: 'Cliente atualizado com sucesso!' });
-    });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro ao atualizar cliente.' });
+    }
+});
+
+// --- ROTA DE DELEÇÃO (DELETE) ---
+app.delete('/deletar-cliente/:id', async (req, res) => {
+    const id = req.params.id;
+    
+    // Converte a string ID para o formato ObjectId do MongoDB
+    let objectId;
+    try {
+        objectId = new ObjectId(id);
+    } catch (e) {
+        return res.status(400).json({ error: 'ID de cliente inválido.' });
+    }
+
+    try {
+        const result = await db.collection('clientes').deleteOne({ _id: objectId });
+
+        if (result.deletedCount === 0) {
+            return res.status(404).json({ error: 'Cliente não encontrado.' });
+        }
+        res.json({ message: 'Cliente deletado com sucesso!' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Erro ao deletar cliente.' });
+    }
 });

@@ -1,0 +1,44 @@
+[
+  {
+    "nome": "Ana Silva",
+    "email": "ana.silva@email.com",
+    "tamanho": "P",
+    "telefone": "31 98765-4321"
+  },
+  {
+    "nome": "Beatriz Souza",
+    "email": "beatriz.souza@email.com",
+    "tamanho": "M",
+    "telefone": "31 91234-5678"
+  },
+  {
+    "nome": "Carlos Pereira",
+    "email": "carlos.pereira@email.com",
+    "tamanho": "G",
+    "telefone": "31 99876-5432"
+  },
+  {
+    "nome": "Daniela Santos",
+    "email": "daniela.santos@email.com",
+    "tamanho": "P",
+    "telefone": "31 92345-6789"
+  },
+  {
+    "nome": "Eduardo Lima",
+    "email": "eduardo.lima@email.com",
+    "tamanho": "M",
+    "telefone": "31 93456-7890"
+  },
+  {
+    "nome": "Fernanda Costa",
+    "email": "fernanda.costa@email.com",
+    "tamanho": "P",
+    "telefone": "31 94567-8901"
+  },
+  {
+    "nome": "Gustavo Rocha",
+    "email": "gustavo.rocha@email.com",
+    "tamanho": "G",
+    "telefone": "31 95678-9012"
+  }
+]

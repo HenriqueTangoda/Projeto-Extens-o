@@ -1,0 +1,7 @@
+# Pastas de dependências e cache
+node_modules/
+.vscode/
+npm-debug.log
+
+# Arquivos de banco de dados
+data/*.db

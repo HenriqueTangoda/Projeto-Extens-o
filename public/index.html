@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestão de Clientes</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container mt-5">
+        
+        <div class="card p-4 shadow-sm mb-5">
+            <h2 class="text-center mb-4">Adicionar Novo Cliente</h2>
+            <form id="adicionar-cliente-form">
+                <div class="form-group">
+                    <label for="nome-input">Nome:</label>
+                    <input type="text" class="form-control" id="nome-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="email-input">E-mail:</label>
+                    <input type="email" class="form-control" id="email-input">
+                </div>
+                <div class="form-group">
+                    <label for="telefone-input">Telefone:</label>
+                    <input type="text" class="form-control" id="telefone-input" placeholder="31 9xxxx-xxxx">
+                </div>
+                <div class="form-group">
+                    <label for="tamanho-add-select">Tamanho:</label>
+                    <select class="form-control" id="tamanho-add-select" required>
+                        <option value="P">P - Pequeno</option>
+                        <option value="M">M - Médio</option>
+                        <option value="G">G - Grande</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-success btn-block">Salvar Novo Cliente</button>
+            </form>
+            <div id="adicionar-resultado" class="mt-3 p-2 alert d-none"></div>
+        </div>
+        
+        <hr class="my-5"> 
+
+        <div class="card p-4 shadow-sm">
+            <h1 class="text-center mb-4">Filtrar Clientes por Tamanho</h1>
+            <form id="notification-form">
+                <div class="form-group">
+                    <label for="tamanho-select">Selecione o Tamanho:</label>
+                    <select class="form-control" id="tamanho-select">
+                        <option value="P">P - Pequeno</option>
+                        <option value="M">M - Médio</option>
+                        <option value="G">G - Grande</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Buscar Clientes</button>
+            </form>
+            <div id="resultado" class="mt-4 p-3 alert d-none"></div>
+            <div id="lista-clientes" class="mt-4"></div>
+        </div>
+        
+    </div>
+    <script src="/js/script.js"></script>
+</body>
+</html>
